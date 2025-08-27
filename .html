@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro de Postes</title>
+    <!-- Tailwind CSS CDN para un estilo moderno y responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* Estilo para el contenedor del mapa */
+        #map {
+            height: 70vh;
+            width: 100%;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease-in-out;
+        }
+        #map:hover {
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.2);
+        }
+        /* Oculta la barra de desplazamiento horizontal */
+        body {
+            overflow-x: hidden;
+        }
+    </style>
+    <!-- Leaflet JS & CSS para el mapa interactivo -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfBMOj6o8Vwp4jO6XTmz6a88q3z1r0T0=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20092B08f7vj7f+B1zD7C2R+xQ8g4wM5wM2uA1y5X7k=" crossorigin=""></script>
+    <!-- JSZip para comprimir el archivo KMZ -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.7.1/jszip.min.js"></script>
+    <!-- FileSaver.js para guardar el archivo -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <!--
+    Añade un manifiesto (manifest) para la PWA.
+    Este archivo JSON le dice al navegador cómo se debe ver la app en el teléfono.
+    He usado un data URI para que todo esté en un solo archivo.
+    -->
+    <link rel="manifest" href="data:application/json;base64,eyJpY29ucyI6W3sic2l6ZXMiOiIxOTJ4MTkyIiwidHlwZSI6ImltYWdlL3N2Zyt4bWwiLCJzcmMiOiJkYXRhOmltYWdlL3N2Zyt4bGw7dXRmOCw8c3ZnIHhtbG5zPSdodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2Zycgdmlld0JveD0nMCAwIDI0IDI0JyBmaWxsPScjMjU2M2ViJz48cGF0aCBkPSdNMTIgMkM4LjEzIDUgNS4xMyA1IDljMCA1LjI1IDcgMTMgNyAxM3M3LTcuNzUgNy0xM2MwLTMuODctMy4xMy03LTYuMDctN3ptMCA5LjVjLTEuMzggMC0yLjUtMS4xMi0yLjUtMi41UzEwLjYyIDYuNSAxMiA2LjVzMi41IDEuMTIgMi41IDIuNVMxMy4zOCAxMS41IDEyIDExLjV6Jy8+PC9zdmc+In0seyJzaXplcyI6IjUxMng1MTIiLCJ0eXBlIjoiaW1hZ2Uvc3ZnK3htbCIsInNyYyI6ImRhdGE6aW1hZ2Uvc3ZnK3htbDt1dGY4LDxzdmcgeG1sbnM9J2h0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnJ3ZpZXdCb3g9JzAgMCAyNCAyNCcgZmlsbD0nIzI1NjNlYic+PHBhdGggZD0nTTIgMkM4LjEzIDIgNS4xMyA1IDljMCA1LjI1IDcgMTMgNyAxM3M3LTcuNzUgNy0xM2MwLTMuODctMy4xMy03LTYuMDctN3ptMCA5LjVjLTEuMzggMC0yLjUtMS4xMi0yLjUtMi41UzEwLjYyIDYuNSAxMiA2LjVzMi41IDEuMTIgMi41IDIuNVMxMy4zOCAxMS41IDEyIDExLjV6Jy8+PC9zdmc+In1dLCJkZXNjcmlwdGlvbiI6IkFwbGljYWNpw7NuIHBhcmEgcmVnaXN0cmFyIGxhIHViaWNhY2nDs24gZGUgcG9zdGVzIHkgZXhwb3J0YXIgZW4gS01aLiIsInNob3J0X25hbWUiOiJQb3N0ZXMgQXBwIiwibmFtZSI6IlJlZ2lzdHJvIGRlIFBvc3RlcyIsInN0YXJ0X3VybCI6Ii4vIiwidGhlbWVfY29sb3IiOiIjMjU2M2ViIiwiZGlzcGxheSI6InN0YW5kYWxvbmUiLCJiYWNrZ3JvdW5kX2NvbG9yIjoiI2YzZjRnNiJ9" />
+</head>
+<body class="bg-gray-100 min-h-screen p-4 sm:p-8 flex flex-col items-center">
+    <!-- Contenedor principal de la app -->
+    <div class="max-w-4xl w-full bg-white p-6 sm:p-8 rounded-2xl shadow-xl flex flex-col gap-6">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-2">Registro de Postes</h1>
+        <p class="text-center text-gray-600">
+            Haz clic en el mapa para añadir un poste o usa los botones.
+        </p>
+
+        <!-- Contenedor de botones -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 w-full">
+            <button id="addPoleFromLocationBtn" class="bg-blue-500 text-white font-medium py-3 px-6 rounded-xl shadow-lg hover:bg-blue-600 transition-colors duration-200 w-full sm:w-auto">
+                Añadir Poste en mi Ubicación
+            </button>
+            <button id="exportKmzBtn" class="bg-green-500 text-white font-medium py-3 px-6 rounded-xl shadow-lg hover:bg-green-600 transition-colors duration-200 w-full sm:w-auto">
+                Exportar a KMZ (<span id="poleCount">0</span>)
+            </button>
+        </div>
+
+        <!-- Contenedor del mapa -->
+        <div id="map" class="relative"></div>
+
+        <!-- Mensaje de estado -->
+        <div id="statusMessage" class="text-center text-sm font-medium text-gray-500 mt-2 h-6"></div>
+
+        <!-- Sección de instrucciones y explicación -->
+        <div class="mt-4 p-4 bg-gray-50 rounded-lg shadow-inner">
+            <h2 class="text-lg font-semibold text-gray-800">Cómo usar la aplicación:</h2>
+            <ol class="list-decimal list-inside text-gray-700 mt-2 space-y-2">
+                <li><strong class="font-semibold">Agregar desde tu ubicación:</strong> Haz clic en "Añadir Poste en mi Ubicación" para colocar un poste en tus coordenadas actuales.</li>
+                <li><strong class="font-semibold">Agregar haciendo clic:</strong> Haz clic en cualquier lugar del mapa para colocar un nuevo poste.</li>
+                <li><strong class="font-semibold">Exportar:</strong> Cuando termines, haz clic en el botón "Exportar a KMZ" para descargar el archivo. El número entre paréntesis indica la cantidad de postes.</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales para la app
+        let map;
+        let poles = [];
+        const statusMessageEl = document.getElementById('statusMessage');
+        const poleCountEl = document.getElementById('poleCount');
+
+        /**
+         * Inicializa el mapa de Leaflet en el contenedor con un centro y zoom predeterminados.
+         */
+        function initializeMap() {
+            // Coordenadas de ejemplo (Centroamérica)
+            const defaultLat = 13.6929;
+            const defaultLon = -89.2182;
+            
+            map = L.map('map').setView([defaultLat, defaultLon], 13);
+
+            // Añade los 'tiles' de OpenStreetMap al mapa
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+
+            // Escucha clics en el mapa para añadir postes
+            map.on('click', function(e) {
+                addPole(e.latlng.lat, e.latlng.lng);
+            });
+        }
+
+        /**
+         * Actualiza el contador de postes en el HTML.
+         */
+        function updatePoleCount() {
+            poleCountEl.textContent = poles.length;
+        }
+
+        /**
+         * Añade un nuevo poste en el mapa y en el array de postes.
+         * @param {number} lat - La latitud del poste.
+         * @param {number} lon - La longitud del poste.
+         */
+        function addPole(lat, lon) {
+            const poleNumber = poles.length + 1;
+            const marker = L.marker([lat, lon]).addTo(map)
+                .bindPopup(`<b>Poste ${poleNumber}</b><br>Lat: ${lat.toFixed(6)}<br>Lon: ${lon.toFixed(6)}`);
+
+            poles.push({
+                id: poleNumber,
+                lat: lat,
+                lon: lon,
+                marker: marker
+            });
+
+            updatePoleCount();
+            statusMessageEl.textContent = `Poste ${poleNumber} añadido en el mapa.`;
+        }
+
+        /**
+         * Maneja la adición de un poste usando la geolocalización del navegador.
+         */
+        function addPoleFromCurrentLocation() {
+            statusMessageEl.textContent = 'Buscando tu ubicación...';
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude;
+                        const lon = position.coords.longitude;
+                        addPole(lat, lon);
+                        map.setView([lat, lon], 18); // Centra el mapa en la nueva ubicación
+                    },
+                    (error) => {
+                        console.error('Error al obtener la ubicación:', error);
+                        statusMessageEl.textContent = 'No se pudo obtener tu ubicación. Intenta hacer clic en el mapa.';
+                    },
+                    { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+                );
+            } else {
+                statusMessageEl.textContent = 'Tu navegador no soporta geolocalización.';
+            }
+        }
+
+        /**
+         * Genera el contenido del archivo KML.
+         * @returns {string} El contenido XML del archivo KML.
+         */
+        function generateKmlContent() {
+            if (poles.length === 0) {
+                return null;
+            }
+
+            let kmlString = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Registro de Postes</name>
+    <description>Postes registrados con la aplicación web</description>
+    <Style id="pushpinStyle">
+      <IconStyle>
+        <scale>1.2</scale>
+        <Icon>
+          <href>http://maps.google.com/mapfiles/kml/pushpin/red-pushpin.png</href>
+        </Icon>
+        <hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+      </IconStyle>
+    </Style>
+    `;
+
+            poles.forEach(pole => {
+                kmlString += `
+    <Placemark>
+      <name>Poste ${pole.id}</name>
+      <description>Poste número ${pole.id} en ${pole.lat.toFixed(6)}, ${pole.lon.toFixed(6)}</description>
+      <styleUrl>#pushpinStyle</styleUrl>
+      <Point>
+        <coordinates>${pole.lon},${pole.lat},0</coordinates>
+      </Point>
+    </Placemark>`;
+            });
+
+            kmlString += `
+  </Document>
+</kml>`;
+
+            return kmlString;
+        }
+
+        /**
+         * Exporta los datos de los postes a un archivo KMZ.
+         */
+        function exportToKmz() {
+            if (poles.length === 0) {
+                statusMessageEl.textContent = 'No hay postes para exportar.';
+                return;
+            }
+
+            const kmlContent = generateKmlContent();
+            if (kmlContent) {
+                const zip = new JSZip();
+                zip.file("Postes.kml", kmlContent);
+
+                zip.generateAsync({ type: "blob" }).then(function(content) {
+                    saveAs(content, "postes.kmz");
+                    statusMessageEl.textContent = 'Archivo KMZ exportado con éxito.';
+                });
+            }
+        }
+
+        // Asocia los botones con las funciones
+        document.getElementById('addPoleFromLocationBtn').addEventListener('click', addPoleFromCurrentLocation);
+        document.getElementById('exportKmzBtn').addEventListener('click', exportToKmz);
+
+        // A PARTIR DE AQUÍ ESTÁ EL CÓDIGO NUEVO PARA HACERLA UNA PWA
+
+        // Contenido del service worker como un string
+        const serviceWorkerContent = `
+            const CACHE_NAME = 'postes-app-cache-v1';
+            const urlsToCache = [
+                './'
+            ];
+            self.addEventListener('install', event => {
+                console.log('Service Worker instalando...');
+                self.skipWaiting();
+            });
+            self.addEventListener('activate', event => {
+                console.log('Service Worker activado.');
+                event.waitUntil(
+                    caches.open(CACHE_NAME)
+                        .then(cache => {
+                            console.log('Caché abierta. Cachando archivo...');
+                            return cache.add(location.href);
+                        })
+                );
+            });
+            self.addEventListener('fetch', event => {
+                event.respondWith(
+                    caches.match(event.request)
+                        .then(response => {
+                            if (response) {
+                                return response;
+                            }
+                            return fetch(event.request);
+                        })
+                );
+            });
+        `;
+        // Registra el service worker
+        if ('serviceWorker' in navigator) {
+            const serviceWorkerBlob = new Blob([serviceWorkerContent], { type: 'application/javascript' });
+            const serviceWorkerUrl = URL.createObjectURL(serviceWorkerBlob);
+            
+            navigator.serviceWorker.register(serviceWorkerUrl).then(registration => {
+                console.log('Service Worker registrado con éxito:', registration.scope);
+            }).catch(error => {
+                console.error('Fallo en el registro del Service Worker:', error);
+            });
+        }
+        
+        // Inicializa la aplicación al cargar la página
+        window.onload = function() {
+            initializeMap();
+            updatePoleCount();
+        };
+    </script>
+</body>
+</html>
